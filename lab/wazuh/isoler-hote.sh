@@ -1,5 +1,6 @@
 #!/bin/bash
-# Reponse active Wazuh : isole un serveur Linux compromis (corrélation critique 100150/100151).
+# Reponse active Wazuh : isole un serveur Linux compromis (correlation critique 100152 :
+# alerte reseau puis modification de /var/www en moins de 5 min).
 # A placer sur l'agent (SRV-WEB) dans /var/ossec/active-response/bin/isoler-hote.sh (chmod 750, root:wazuh).
 # L'hote ne parle plus qu'au manager Wazuh (10.10.30.10). Levee par la commande "delete" (fin de
 # temporisation de la reponse active) ou manuellement : sudo /var/ossec/active-response/bin/isoler-hote.sh --lever

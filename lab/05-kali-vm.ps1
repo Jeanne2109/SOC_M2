@@ -21,7 +21,8 @@ $vboxFile = Get-ChildItem $dest -Recurse -Filter *.vbox | Select-Object -First 1
 VBox registervm $vboxFile.FullName
 $name = ((& $VBox showvminfo $vboxFile.FullName --machinereadable | Select-String '^name=') -replace 'name="(.*)"', '$1')
 VBox modifyvm $name --name $VmKali
-VBox modifyvm $VmKali --memory 2048 --cpus 2 --graphicscontroller vmsvga --audio-enabled off --usb off `
+# 1 vCPU : a 2 vCPU, Kali se bloque (soft lockup) apres une reprise sous Hyper-V (constate le 01/12)
+VBox modifyvm $VmKali --memory 2048 --cpus 1 --graphicscontroller vmsvga --audio-enabled off --usb off `
     --nic1 hostonly --hostonlyadapter1 $HostOnly --nictype1 82540EM --nic2 none
 VBox startvm $VmKali --type headless
 Write-Host "$VmKali demarre. Suite : 05b-kali-config.ps1 (apres 2 a 3 min de demarrage)"

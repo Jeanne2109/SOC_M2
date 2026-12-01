@@ -64,4 +64,5 @@ payload = {
 
 req = urllib.request.Request(hook_url, data=json.dumps(payload).encode(),
                              headers={"Content-Type": "application/json"})
-urllib.request.urlopen(req, timeout=10)
+# 30 s : juste apres une reprise de SOC-IA, n8n peut mettre plus de 10 s a repondre (constate le 01/12)
+urllib.request.urlopen(req, timeout=30)

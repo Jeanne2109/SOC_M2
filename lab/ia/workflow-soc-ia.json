@@ -62,34 +62,6 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://thehive.local/thehive/api/v1/alert",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.thehive) }}",
-        "options": {
-          "allowUnauthorizedCerts": true
-        }
-      },
-      "name": "TheHive - creer alerte",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        440,
-        0
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "",
-          "name": "TheHive API (Authorization: Bearer ...)"
-        }
-      },
-      "id": "a1b2c3d4-0004-4000-8000-000000000004"
-    },
-    {
-      "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
@@ -119,11 +91,11 @@
         660,
         0
       ],
-      "id": "a1b2c3d4-0005-4000-8000-000000000005"
+      "id": "a1b2c3d4-0004-4000-8000-000000000004"
     },
     {
       "parameters": {
-        "jsCode": "// Noeud n8n \"Marquer le doublon\" : meme regle et meme IP source deja analysees il y a moins de 10 min.\n// On garde le ticket (tracabilite) mais sans nouvel appel a l'IA : moins de bruit et quota gratuit preserve.\nconst alerte = $('TheHive - creer alerte').first().json;\nconst ctx = $('Score et contexte').first().json;\nreturn [{ json: { id: alerte._id, patch: {\n  tags: (alerte.tags || []).concat(['ia:doublon']),\n  description: alerte.description + '\\n\\n**Doublon** : meme regle et meme IP source deja analysees par l IA a ' + ctx.precedent +\n    ' (moins de 10 min). Voir l alerte precedente pour l analyse.'\n} } }];\n"
+        "jsCode": "// Noeud n8n \"Marquer le doublon\" : meme regle et meme IP source deja traitees il y a moins de 10 min.\n// L'alerte est quand meme creee (tracabilite) mais sans appel a l'IA : moins de bruit et quota gratuit preserve.\nconst ctx = $('Score et contexte').first().json;\nconst a = ctx.thehive;\nreturn [{ json: { thehive: Object.assign({}, a, {\n  tags: (a.tags || []).concat(['ia:doublon']),\n  description: a.description + '\\n\\n**Doublon** : meme regle et meme IP source deja traitees a ' + ctx.precedent +\n    ' (moins de 10 min). Voir l alerte precedente pour l analyse IA.'\n}) } }];\n"
       },
       "name": "Marquer le doublon",
       "type": "n8n-nodes-base.code",
@@ -132,7 +104,7 @@
         880,
         -160
       ],
-      "id": "a1b2c3d4-0006-4000-8000-000000000006"
+      "id": "a1b2c3d4-0005-4000-8000-000000000005"
     },
     {
       "parameters": {
@@ -164,7 +136,7 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
-      "id": "a1b2c3d4-0007-4000-8000-000000000007"
+      "id": "a1b2c3d4-0006-4000-8000-000000000006"
     },
     {
       "parameters": {
@@ -197,7 +169,7 @@
         1100,
         120
       ],
-      "id": "a1b2c3d4-0008-4000-8000-000000000008"
+      "id": "a1b2c3d4-0007-4000-8000-000000000007"
     },
     {
       "parameters": {
@@ -212,11 +184,11 @@
         300
       ],
       "webhookId": "attente-debit-groq",
-      "id": "a1b2c3d4-0009-4000-8000-000000000009"
+      "id": "a1b2c3d4-0008-4000-8000-000000000008"
     },
     {
       "parameters": {
-        "jsCode": "// Noeud n8n \"Lire la reponse IA\" : met en forme l'analyse pour TheHive (ou signale l'indisponibilite).\nconst rep = $input.first().json;\nconst alerte = $('TheHive - creer alerte').first().json;\nconst ctx = $('Score et contexte').first().json;\nconst niveaux = { faible: 1, moyenne: 2, haute: 3, critique: 4 };\n\n// Reponse au format OpenAI (Groq) : choices[0].message.content contient le JSON impose par le schema\nconst choix = (rep.choices || [])[0] || {};\nconst message = choix.message || {};\nconst texte = message.content || '';\n\nlet patch;\nif (!texte || message.refusal || choix.finish_reason === 'length') {\n  // Pas d'invention : le ticket garde la gravite du script de score\n  const err = rep.error || {};\n  const raison = message.refusal || [err.httpCode, err.message, err.description].filter(Boolean).join(' - ') || choix.finish_reason || 'erreur';\n  patch = { tags: (alerte.tags || []).concat(['ia:indisponible']),\n            description: alerte.description + '\\n\\n**Analyse IA indisponible** (' + String(raison).slice(0, 300) + '). Gravite retenue : score du script.' };\n} else {\n  const ia = JSON.parse(texte);\n  const liste = (t) => (t || []).map((e, i) => (i + 1) + '. ' + e).join('\\n');\n  const puces = (t) => (t || []).length ? t.map(e => '- `' + e + '`').join('\\n') : '- aucun';\n  patch = {\n    severity: niveaux[ia.gravite],\n    tags: (alerte.tags || []).concat(['ia:analyse', 'ia:' + ia.evenement_redoute, 'score-ia:' + ia.score_ia,\n      ia.faux_positif_probable ? 'ia:faux-positif-probable' : 'ia:vrai-positif-probable']),\n    description: alerte.description +\n      '\\n\\n---\\n## Analyse IA (' + (rep.model || 'groq') + ')\\n' +\n      '| Gravite | Score IA | Score script | Evenement | MITRE | Faux positif |\\n|---|---|---|---|---|---|\\n' +\n      '| **' + ia.gravite + '** | ' + ia.score_ia + '/100 | ' + ctx.score + '/100 | ' + ia.evenement_redoute + ' | ' + ia.technique_mitre + ' | ' + (ia.faux_positif_probable ? 'probable' : 'peu probable') + ' |\\n\\n' +\n      '**Comparaison avec le score du script** : ' + ia.accord_avec_score_script + '\\n\\n' +\n      '### Resume\\n' + ia.resume + '\\n\\n' +\n      '### Analyse technique\\n' + ia.analyse_technique + '\\n\\n' +\n      '### Impact potentiel\\n' + ia.impact_potentiel + '\\n\\n' +\n      '### Faux positif ?\\n' + ia.justification_faux_positif + '\\n\\n' +\n      '### Indicateurs de compromission\\n' + puces(ia.ioc) + '\\n\\n' +\n      '### Prochaines etapes proposees\\n' + liste(ia.etapes) + '\\n\\n' +\n      '_Recommandations a valider par l analyste avant toute action._'\n  };\n}\n\nreturn [{ json: { id: alerte._id, patch } }];\n"
+        "jsCode": "// Noeud n8n \"Lire la reponse IA\" : ajoute l'analyse a l'alerte TheHive avant sa creation (ou signale l'indisponibilite).\n// L'alerte est creee en une seule fois, apres l'IA : sans licence, TheHive interdit la modification d'une alerte (constate le 01/12).\nconst rep = $input.first().json;\nconst ctx = $('Score et contexte').first().json;\nconst alerte = ctx.thehive;\nconst niveaux = { faible: 1, moyenne: 2, haute: 3, critique: 4 };\n\n// Reponse au format OpenAI (Groq) : choices[0].message.content contient le JSON impose par le schema\nconst choix = (rep.choices || [])[0] || {};\nconst message = choix.message || {};\nconst texte = message.content || '';\n\nlet patch;\nif (!texte || message.refusal || choix.finish_reason === 'length') {\n  // Pas d'invention : le ticket garde la gravite du script de score\n  const err = rep.error || {};\n  const raison = message.refusal || [err.httpCode, err.message, err.description].filter(Boolean).join(' - ') || choix.finish_reason || 'erreur';\n  patch = { tags: (alerte.tags || []).concat(['ia:indisponible']),\n            description: alerte.description + '\\n\\n**Analyse IA indisponible** (' + String(raison).slice(0, 300) + '). Gravite retenue : score du script.' };\n} else {\n  const ia = JSON.parse(texte);\n  const liste = (t) => (t || []).map((e, i) => (i + 1) + '. ' + e).join('\\n');\n  const puces = (t) => (t || []).length ? t.map(e => '- `' + e + '`').join('\\n') : '- aucun';\n  patch = {\n    severity: niveaux[ia.gravite],\n    tags: (alerte.tags || []).concat(['ia:analyse', 'ia:' + ia.evenement_redoute, 'score-ia:' + ia.score_ia,\n      ia.faux_positif_probable ? 'ia:faux-positif-probable' : 'ia:vrai-positif-probable']),\n    description: alerte.description +\n      '\\n\\n---\\n## Analyse IA (' + (rep.model || 'groq') + ')\\n' +\n      '| Gravite | Score IA | Score script | Evenement | MITRE | Faux positif |\\n|---|---|---|---|---|---|\\n' +\n      '| **' + ia.gravite + '** | ' + ia.score_ia + '/100 | ' + ctx.score + '/100 | ' + ia.evenement_redoute + ' | ' + ia.technique_mitre + ' | ' + (ia.faux_positif_probable ? 'probable' : 'peu probable') + ' |\\n\\n' +\n      '**Comparaison avec le score du script** : ' + ia.accord_avec_score_script + '\\n\\n' +\n      '### Resume\\n' + ia.resume + '\\n\\n' +\n      '### Analyse technique\\n' + ia.analyse_technique + '\\n\\n' +\n      '### Impact potentiel\\n' + ia.impact_potentiel + '\\n\\n' +\n      '### Faux positif ?\\n' + ia.justification_faux_positif + '\\n\\n' +\n      '### Indicateurs de compromission\\n' + puces(ia.ioc) + '\\n\\n' +\n      '### Prochaines etapes proposees\\n' + liste(ia.etapes) + '\\n\\n' +\n      '_Recommandations a valider par l analyste avant toute action._'\n  };\n}\n\nreturn [{ json: { thehive: Object.assign({}, alerte, patch) } }];\n"
       },
       "name": "Lire la reponse IA",
       "type": "n8n-nodes-base.code",
@@ -225,22 +197,22 @@
         1320,
         120
       ],
-      "id": "a1b2c3d4-0010-4000-8000-000000000010"
+      "id": "a1b2c3d4-0009-4000-8000-000000000009"
     },
     {
       "parameters": {
-        "method": "PATCH",
-        "url": "=https://thehive.local/thehive/api/v1/alert/{{ $json.id }}",
+        "method": "POST",
+        "url": "https://thehive.local/thehive/api/v1/alert",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.patch) }}",
+        "jsonBody": "={{ JSON.stringify($json.thehive) }}",
         "options": {
           "allowUnauthorizedCerts": true
         }
       },
-      "name": "TheHive - mettre a jour",
+      "name": "TheHive - creer alerte",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -253,7 +225,7 @@
           "name": "TheHive API (Authorization: Bearer ...)"
         }
       },
-      "id": "a1b2c3d4-0011-4000-8000-000000000011"
+      "id": "a1b2c3d4-0010-4000-8000-000000000010"
     }
   ],
   "connections": {
@@ -280,17 +252,6 @@
       ]
     },
     "Score et contexte": {
-      "main": [
-        [
-          {
-            "node": "TheHive - creer alerte",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "TheHive - creer alerte": {
       "main": [
         [
           {
@@ -323,7 +284,7 @@
       "main": [
         [
           {
-            "node": "TheHive - mettre a jour",
+            "node": "TheHive - creer alerte",
             "type": "main",
             "index": 0
           }
@@ -374,7 +335,7 @@
       "main": [
         [
           {
-            "node": "TheHive - mettre a jour",
+            "node": "TheHive - creer alerte",
             "type": "main",
             "index": 0
           }

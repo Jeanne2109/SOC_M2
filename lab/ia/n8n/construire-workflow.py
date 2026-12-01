@@ -34,8 +34,7 @@ noeuds = [
          "{ _name: 'sort', _fields: [{ _createdAt: 'desc' }] }, { _name: 'page', from: 0, to: 200 }] }) }}",
          cred_thehive, 110, alwaysOutputData=True),
     code("Score et contexte", "1-score-et-contexte.js", 220),
-    http("TheHive - creer alerte", "POST", THEHIVE + "/alert",
-         "={{ JSON.stringify($json.thehive) }}", cred_thehive, 440),
+
     {"parameters": {"conditions": {
         "options": {"caseSensitive": True, "leftValue": "", "typeValidation": "strict"},
         "conditions": [{"id": "doublon", "leftValue": "={{ $('Score et contexte').first().json.doublon }}",
@@ -57,8 +56,9 @@ noeuds = [
     {"parameters": {"amount": 35, "unit": "seconds"}, "name": "Attendre 35 s", "type": "n8n-nodes-base.wait",
      "typeVersion": 1.1, "position": [1100, 300], "webhookId": "attente-debit-groq"},
     code("Lire la reponse IA", "3-lire-reponse-ia.js", 1320) | {"position": [1320, 120]},
-    http("TheHive - mettre a jour", "PATCH", "=" + THEHIVE + "/alert/{{ $json.id }}",
-         "={{ JSON.stringify($json.patch) }}", cred_thehive, 1540),
+    # Creation en une seule fois, apres l'IA : sans licence, TheHive interdit la modification d'une alerte
+    http("TheHive - creer alerte", "POST", THEHIVE + "/alert",
+         "={{ JSON.stringify($json.thehive) }}", cred_thehive, 1540),
 ]
 ia = next(n for n in noeuds if n["name"] == "IA - analyser (Groq)")
 ia["parameters"]["options"]["timeout"] = 300000
@@ -68,17 +68,16 @@ lien = lambda cible: {"main": [[{"node": cible, "type": "main", "index": 0}]]}
 connexions = {
     "Webhook Wazuh": lien("TheHive - historique IP"),
     "TheHive - historique IP": lien("Score et contexte"),
-    "Score et contexte": lien("TheHive - creer alerte"),
-    "TheHive - creer alerte": lien("Doublon ?"),
+    "Score et contexte": lien("Doublon ?"),
     "Doublon ?": {"main": [[{"node": "Marquer le doublon", "type": "main", "index": 0}],
                            [{"node": "IA - analyser (Groq)", "type": "main", "index": 0}]]},
-    "Marquer le doublon": lien("TheHive - mettre a jour"),
+    "Marquer le doublon": lien("TheHive - creer alerte"),
     "IA - analyser (Groq)": lien("Limite de debit ?"),
     # Limite de debit de l'offre gratuite Groq : attendre 35 s puis reessayer (4 fois au plus)
     "Limite de debit ?": {"main": [[{"node": "Attendre 35 s", "type": "main", "index": 0}],
                                    [{"node": "Lire la reponse IA", "type": "main", "index": 0}]]},
     "Attendre 35 s": lien("IA - analyser (Groq)"),
-    "Lire la reponse IA": lien("TheHive - mettre a jour"),
+    "Lire la reponse IA": lien("TheHive - creer alerte"),
 }
 for i, n in enumerate(noeuds, 1):
     n["id"] = f"a1b2c3d4-{i:04d}-4000-8000-{i:012d}"

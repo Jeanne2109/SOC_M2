@@ -1,7 +1,8 @@
-// Noeud n8n "Lire la reponse IA" : met en forme l'analyse pour TheHive (ou signale l'indisponibilite).
+// Noeud n8n "Lire la reponse IA" : ajoute l'analyse a l'alerte TheHive avant sa creation (ou signale l'indisponibilite).
+// L'alerte est creee en une seule fois, apres l'IA : sans licence, TheHive interdit la modification d'une alerte (constate le 01/12).
 const rep = $input.first().json;
-const alerte = $('TheHive - creer alerte').first().json;
 const ctx = $('Score et contexte').first().json;
+const alerte = ctx.thehive;
 const niveaux = { faible: 1, moyenne: 2, haute: 3, critique: 4 };
 
 // Reponse au format OpenAI (Groq) : choices[0].message.content contient le JSON impose par le schema
@@ -39,4 +40,4 @@ if (!texte || message.refusal || choix.finish_reason === 'length') {
   };
 }
 
-return [{ json: { id: alerte._id, patch } }];
+return [{ json: { thehive: Object.assign({}, alerte, patch) } }];
