@@ -13,7 +13,7 @@ Ce dépôt contient les **livrables** et une **maquette complète et automatisé
 | Scripts de construction de la maquette | `lab/*.ps1` (mode d'emploi détaillé : [`lab/README.md`](lab/README.md)) |
 | Règles et configuration Suricata / OPNsense | `lab/opnsense/` |
 | Règles Wazuh, réponses actives (blocage, isolement) | `lab/wazuh/` |
-| Bonus IA : TheHive + n8n + Claude | `lab/ia/` |
+| Bonus IA : TheHive + n8n + LLM (Groq) | `lab/ia/` |
 | Dossier de test rejouable et résultats | `lab/tests/` |
 
 ## Architecture
@@ -24,11 +24,11 @@ Ce dépôt contient les **livrables** et une **maquette complète et automatisé
 | **Wazuh** 4.14.9 | 10.10.30.10 (admin 192.168.56.10) | SIEM : règles SOC, corrélation, réponse active |
 | **SRV-WEB** Ubuntu 24.04 | 10.10.20.20 | Serveur protégé (DVWA), surveillance des fichiers, isolement automatique |
 | **Kali** | 192.168.56.66 | Attaquant pour les tests |
-| **SOC-IA** Ubuntu 24.04 (bonus) | 10.10.30.20 (admin 192.168.56.20) | TheHive (gestion des incidents), n8n (automatisation), Claude (analyse) |
+| **SOC-IA** Ubuntu 24.04 (bonus) | 10.10.30.20 (admin 192.168.56.20) | TheHive (gestion des incidents), n8n (automatisation), LLM via Groq (analyse) |
 
 Réseaux : WAN simulé = réseau host-only VirtualBox 192.168.56.0/24 ; VLAN Serveurs `soc-srv` 10.10.20.0/24 ; VLAN Outils `soc-outils` 10.10.30.0/24.
 
-Chaîne de traitement : **Kali attaque → Suricata détecte → Wazuh alerte (règles 100101–100152) → OPNsense bloque l'IP 1 h / SRV-WEB s'isole 15 min → n8n crée l'alerte TheHive → Claude l'analyse.**
+Chaîne de traitement : **Kali attaque → Suricata détecte → Wazuh alerte (règles 100101–100152) → OPNsense bloque l'IP 1 h / SRV-WEB s'isole 15 min → n8n crée l'alerte TheHive → le LLM (Groq) l'analyse.**
 
 | Événement redouté | Détection | Réponse |
 |---|---|---|
@@ -91,7 +91,6 @@ Où regarder : OPNsense https://192.168.56.2 (*Services › Intrusion Detection 
 - **Ce qu'elle rend dans TheHive** : gravité, score IA comparé au score du script, ER et technique MITRE, faux positif probable justifié, résumé, analyse technique, impact potentiel, IOC, 3 actions. Les observables (IP, URL, user-agent, fichier, empreinte) sont ajoutés à l'alerte.
 - **Doublons** : même règle et même IP en moins de 10 min = alerte gardée mais sans nouvel appel à l'IA (étiquette `ia:doublon`). **Limite de débit** de l'offre gratuite : attente de 35 s et nouvel essai (4 fois au plus).
 - Code des nœuds n8n lisible dans `lab/ia/n8n/*.js` ; `python lab/ia/n8n/construire-workflow.py` régénère `workflow-soc-ia.json`.
-- Variante payante : `lab/ia/workflow-soc-ia-claude.json` (Claude, `claude-opus-5-5`, clé Anthropic).
 - Aucune clé n'est fournie. Sans clé, la chaîne fonctionne en mode dégradé : le ticket TheHive est créé avec l'étiquette `ia:indisponible`.
 - Offre gratuite : le fournisseur peut réutiliser les données envoyées ; le workflow n'envoie que les champs techniques de l'alerte (IP, signature, règle), jamais de journaux ni de fichiers.
 

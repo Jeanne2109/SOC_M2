@@ -1,6 +1,6 @@
 # Etape 7 (bonus IA) : VM SOC-IA (Ubuntu 24.04 + Docker + TheHive + n8n), 10.10.30.20
 # Meme methode que SRV-WEB : carte NAT temporaire pour l'installation (SSH sur 127.0.0.1:2223),
-# puis bascule sur le VLAN Outils. La partie Claude attend la cle d'API de l'utilisateur.
+# puis bascule sur le VLAN Outils. La partie IA attend la cle d'API Groq de l'utilisateur.
 # Prerequis : au moins 6 Go disponibles. Pendant l'installation, mettre Wazuh en veille
 # (VBoxManage controlvm SOC-Wazuh savestate) : l'installation n'a pas besoin de lui.
 # 5 Go de RAM : TheHive, Cassandra et Elasticsearch sont reduits a 768 Mo de tas Java (setup-soc-ia.sh).

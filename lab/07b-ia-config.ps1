@@ -1,5 +1,5 @@
 # Etape 7b : cle SSH + Docker/TheHive/n8n sur SOC-IA, puis bascule sur le VLAN Outils (10.10.30.20)
-# La partie Claude (n8n) attend la cle d'API Anthropic de l'utilisateur.
+# La partie IA (n8n) attend la cle d'API Groq de l'utilisateur.
 . (Join-Path $PSScriptRoot "lib.ps1")
 $VmIa = "SOC-IA"; $nat = @("-p", "2223"); $ia = "socadmin@127.0.0.1"
 
@@ -37,4 +37,4 @@ VBox modifyvm $VmIa --natpf1 delete ssh
 VBox modifyvm $VmIa --nic1 intnet --intnet1 $NetOutils --nic2 hostonly --hostonlyadapter2 $HostOnly --macaddress2 080027A1A020
 VBox startvm $VmIa --type headless
 Write-Host "SOC-IA bascule sur 10.10.30.20 (admin 192.168.56.20). TheHive https://192.168.56.20/thehive | n8n http://192.168.56.20:5678"
-Write-Host "Reste : licence Community TheHive (portail StrangeBee) + cle API Anthropic dans n8n + import du workflow."
+Write-Host "Reste : licence Community TheHive (portail StrangeBee) + cle API Groq dans n8n + import du workflow."

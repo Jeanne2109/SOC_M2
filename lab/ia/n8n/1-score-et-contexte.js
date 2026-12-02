@@ -11,7 +11,7 @@ const maintenant = Date.now();
 const ACTIFS = {
   '10.10.20.20': { nom: 'SRV-WEB', role: 'Serveur web (Apache, application DVWA)', os: 'Ubuntu 24.04', criticite: 'haute', vlan: 'Serveurs 10.10.20.0/24' },
   '10.10.20.10': { nom: 'SRV-WIN', role: 'Serveur de fichiers Windows', os: 'Windows Server 2016, SMBv1 actif, non patchable', criticite: 'critique', vlan: 'Serveurs 10.10.20.0/24' },
-  '192.168.56.2': { nom: 'OPNsense (WAN)', role: 'Pare-feu et IDS Suricata en coupure', os: 'OPNsense 26.7', criticite: 'critique', vlan: 'WAN' },
+  '192.168.56.2': { nom: 'OPNsense (WAN)', role: 'Pare-feu et IDS Suricata en detection (IDS)', os: 'OPNsense 26.7', criticite: 'critique', vlan: 'WAN' },
   '10.10.30.10': { nom: 'Wazuh', role: 'SIEM', os: 'Amazon Linux 2023', criticite: 'haute', vlan: 'Outils 10.10.30.0/24' },
 };
 const ER = [
@@ -107,7 +107,7 @@ const thehive = {
 
 // ---------- Prompt complet pour l'IA ----------
 const consigne = `Tu es analyste SOC de niveau 2 et tu assistes l'equipe SOC d'une ambassade.
-Contexte permanent : les serveurs du VLAN 10.10.20.0/24 tournent sous Windows Server 2016 avec SMBv1 et ne peuvent pas etre patches ; la protection repose sur le reseau. OPNsense (pare-feu + IDS Suricata en coupure) bloque automatiquement l'IP source 1 h pour les alertes reseau ; un serveur est isole 15 min si une alerte reseau est suivie d'une modification de sa racine web en moins de 5 minutes ; les pays a risque (Chine, Coree du Nord, Roumanie) sont bloques par GeoIP.
+Contexte permanent : les serveurs du VLAN 10.10.20.0/24 tournent sous Windows Server 2016 avec SMBv1 et ne peuvent pas etre patches ; la protection repose sur le reseau. OPNsense (pare-feu + IDS Suricata en detection (IDS)) bloque automatiquement l'IP source 1 h pour les alertes reseau ; un serveur est isole 15 min si une alerte reseau est suivie d'une modification de sa racine web en moins de 5 minutes ; les pays a risque (Chine, Coree du Nord, Roumanie) sont bloques par GeoIP.
 Plan d'adressage : 192.168.56.0/24 represente INTERNET (WAN, exterieur de l'ambassade) ; toute adresse de ce reseau autre que 192.168.56.1 (poste d'administration), .2 (OPNsense), .10 (Wazuh) et .20 (SOC-IA) est une source EXTERNE et non fiable. 10.10.20.0/24 = VLAN Serveurs (production), 10.10.30.0/24 = VLAN Outils du SOC.
 SRV-WEB (10.10.20.20) represente le serveur web de production de l'ambassade : l'application DVWA y simule une application metier vulnerable. Une attaque contre elle doit etre traitee comme une attaque reelle, pas comme un test.
 Evenements redoutes : ER1 acces depuis une IP malveillante connue, ER2 pays a risque, ER3 transfert de malware, ER4 scan, ER5 deni de service ; categories complementaires : web (attaque applicative), exploit (exploitation reseau), correlation (alerte reseau suivie d'un impact sur un hote).
